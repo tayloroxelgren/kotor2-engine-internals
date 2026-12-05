@@ -221,3 +221,41 @@ Functions identified in `swkotor2.exe` (Steam build). `Timed` means the mod's pr
 |`FUN_0065f8a0` | **NetPacketMajorDispatcher** | A high-level packet router that parses incoming "p-prefix" buffers. It identifies the packet's Major Type and dispatches it to the appropriate subsystem handler (e.g., Inventory, Dialog, or CharList). It includes strict overflow/underflow checks and wraps every dispatch in a Tracer logging block | no |
 |`FUN_0048b6f0` | **Mesh_ParseMaterialAndGeometry** | A high-level material state machine that maps textures (texture0/1), defines mesh buffers (verts, colors, faces), and calculates real-time UV transformations for animated effects like scrolling or jitter. | no |
 |`FUN_0093b650` | **VFS_RegisterHandlers** | The core initialization routine for the Virtual File System (VFS). It populates a global table of function pointers that define the engine's I/O interface, including file discovery, metadata retrieval, and archive management. | no |
+|`FUN_00531c50`| **Server_ModuleLoadActivate** | Server starts a module load: tears down the current module, clears `CURRENTGAME:`, probes `%s\modules\%s`, calls `GameInProgress_EstimateSize`, and sets load state (mode 3 for save resource types, else 1). thiscall, 2 args. | no |
+|`FUN_005315e0`| **Server_TeardownCurrentModule** | Tears down the current module before a new load: clears per-object and queue state and rebuilds the `CURRENTGAME` alias. | no |
+|`FUN_005334e0`| **GameInProgress_EstimateSize** | Opens each `GAMEINPROGRESS:` file via `CExoFile` and sums sizes for a disk-space estimate (a missing file adds 2.5 MB; total is scaled by 10/9). | no |
+|`FUN_007380b0`| **RegisterPathAliases** | Registers path aliases such as `CURRENTGAME` -> `.\currentgame` and `GAMEINPROGRESS` -> `.\gameinprogress` (with `d:\` and `z:\` variants). | no |
+|`FUN_0063caa0`| **Server_BuildClientObjectUpdate_2000B** | Builds one server->client object update capped at 2000 bytes (local constant), runs up to 14 stages until the cap is hit, then enqueues it via `EnqueueStreamingRequest`. | no |
+|`FUN_004317d0`| **GL_DetectExtensions** | Detects GL extensions, stores the extension bit word in `g_glExtensionBits`, and resolves wgl/gl function pointers. Partially verified (the code read timed out). | no |
+|`FUN_007ccd40`| **CSWGuiStore_OpenAndLazyInit** | Opens the store panel and builds `CSWGuiStore` into slot `+0x84` on first use. | no |
+|`FUN_007ca730`| **CSWGuiGalaxyMap_OpenAndLazyInit** | Opens the galaxy map and builds `CSWGuiInGameGalaxyMap` into slot `+0x80` on first use. | no |
+|`FUN_00712160`| **Resource_PurgeUnusedUntilMemoryAvailable** | Purges unused loaded resources (up to 1 MB) until enough memory is available; returns true if anything was freed. | no |
+|`FUN_0048dfc0`| **ModelRegistry_BinarySearch** | Recursive binary search of the sorted model registry by name (stricmp on model+8). | no |
+|`FUN_0048e060`| **ModelRegistry_Find** | Looks up a model by name in the registry (wrapper over `ModelRegistry_BinarySearch`). | no |
+|`FUN_0048e090`| **ModelRegistry_SortedInsert** | Recursively finds the sorted position and inserts a model into `g_modelRegistry`. | no |
+|`FUN_0048e130`| **ModelRegistry_Register** | Registers a newly built model by calling `ModelRegistry_SortedInsert` over the full range. | no |
+|`FUN_0048e160`| **Model_GetOrLoad** | Returns the registered model for a name, otherwise loads it by name. Writes `Names Differ` to `AR_ERROR.LOG` on a name mismatch. | no |
+|`FUN_0048e2a0`| **Model_LoadFromResourceDedup** | Loads a model; if a same-named registry entry exists, frees the new one and returns the existing. | no |
+|`FUN_00511f50`| **Model_LoadResourceByName** | Thin wrapper around `FUN_00511fb0` (resource lookup by name, used by `Model_GetOrLoad`). | no |
+|`FUN_005124d0`| **CResMDL_BuildInPlace** | Builds a model in place over its resource buffer: relocates offsets, loads the supermodel via `Model_GetOrLoad`, and registers it. | no |
+|`FUN_004528c0`| **Model_Ctor** | Model constructor: sets the vtable (`Model_VDtor`), initializes fields, and registers the model via `ModelRegistry_Register`. | no |
+|`FUN_00452890`| **Model_VDtor** | Vtable destructor thunk that calls `Model_Dtor`. | no |
+|`FUN_00452be0`| **Model_Dtor** | Model destructor: removes the model from `g_modelRegistry` (passes `ECX=0x00a1ffa8` to `FUN_00476620` (count) and `FUN_00449170` (remove); the ECX array is passed implicitly and not shown in the call sites), then frees its child nodes. A model's lifetime therefore follows its resource's refcount and purge. | no |
+|`FUN_004265e0`| **Texture_UploadDispatch** | Generates GL texture names, then uploads each face/frame through `Texture_Upload2D` / `Texture_UploadToGL` (2D) or `Texture_UploadCube` / `Texture_UploadCompressedCube` (cube). | no |
+|`FUN_00433cd0`| **Texture_UploadToGL** | Uncompressed 2D upload path; uses CPU `gluBuild2DMipmaps` when hardware mipmap generation is unavailable. | no |
+|`FUN_00434350`| **Texture_Upload2D** | 2D upload: `glTexImage2D` for uncompressed data, `g_pfnGlCompressedTexImage2DARB` for compressed mip chains. | no |
+|`FUN_00433320`| **Texture_UploadCompressedCube** | 6-face cube upload via `g_pfnGlCompressedTexImage2DARB` for compressed data; `glTexImage2D` otherwise. | no |
+|`FUN_00432fa0`| **Texture_UploadCube** | 6-face cube upload for uncompressed data; uses `gluBuild2DMipmaps` for CPU mipmaps. | no |
+|`FUN_00858020`| **SaveList_DropMissing** | thiscall, 1 arg (CExoArrayList&lt;CExoString&gt;*), RET 4. For each save name it fopen()s `SAVES:<name>\SAVEGAME.sav` and removes the entry if the open fails. Called by BuildSaveList (0x008519f0) and twice by SaveLoad_ProbeSaveLocations. | yes (hooked: fast probe) |
+|`FUN_008581e0`| **SaveLoad_ProbeSaveLocations** | thiscall, no args. Runs while the Load Game panel is built (and from 0x008548a0). Lists `SAVES:` for the current location, then flips `DAT_00a7ea88` (local/cloud) and lists the other one, keeping only the count to enable or disable the location switch. With Steam Cloud on this fopen()s every local save's SAVEGAME.sav: 259 saves took 1447 ms on a cold hard drive. | no |
+
+## Data globals
+
+| Address | Name | Description |
+|---|---|---|
+| `0x00a1ffa8` | **g_modelRegistry** | Sorted array of model pointers. |
+| `0x00a1ffac` | **g_modelRegistryCount** | Number of entries in `g_modelRegistry`. |
+| `0x00a10760` | **g_eagerLoadGuiPanels** | Engine flag: build GUI panels eagerly when nonzero (PC), lazily when zero (Xbox). |
+| `0x00a32aa8` | **g_pfnWglSwapIntervalEXT** | `wglSwapIntervalEXT` function pointer. |
+| `0x00a32d04` | **g_pfnGlCompressedTexImage2DARB** | `glCompressedTexImage2DARB` function pointer. |
+| `0x00a32df8` | **g_glExtensionBits** | Detected GL extension bit word (written by `GL_DetectExtensions`, read by `GL_CanUseHardwareMipmapGen`). |
